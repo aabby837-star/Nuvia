@@ -1,0 +1,28 @@
+:root{
+  --noche:#0E0F16; --noche-2:#151724; --linea:#272A3B; --papel:#EEEAE0; --gris:#9A9AAE; --farola:#FFC067;
+  --f-titulo:'Newsreader','Iowan Old Style','Palatino Linotype',Georgia,serif;
+  --f-texto:'Geist','Segoe UI',system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--noche);color:var(--papel);font-family:var(--f-texto);font-size:16.5px;line-height:1.65;-webkit-font-smoothing:antialiased}
+.wrap{max-width:780px;margin:0 auto;padding:0 max(16px, env(safe-area-inset-left, 0px)) 0 max(16px, env(safe-area-inset-right, 0px))}
+header{border-bottom:1px solid var(--linea);padding:22px 0}
+header a{color:var(--papel);text-decoration:none;font-family:var(--f-titulo);font-size:26px}
+main{padding:48px 0 64px}
+h1{font-family:var(--f-titulo);font-weight:400;font-size:clamp(34px,6vw,48px);line-height:1.1;margin:0 0 8px}
+.fecha{color:var(--gris);font-size:14px;margin:0 0 32px}
+h2{font-family:var(--f-titulo);font-weight:400;font-size:26px;margin:40px 0 10px}
+p,li{color:#D9D5CB}
+a{color:var(--farola)}
+ul{padding-left:22px}
+li{margin:6px 0}
+.caja{background:var(--noche-2);border:1px solid var(--linea);border-radius:14px;padding:18px 20px;margin:20px 0}
+.caja b{color:var(--papel)}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}
+th,td{border:1px solid var(--linea);padding:10px;text-align:left;vertical-align:top}
+th{background:var(--noche-2);color:var(--papel);font-weight:500}
+.pendiente{background:#3a2c12;color:var(--farola);padding:0 4px;border-radius:4px}
+footer{border-top:1px solid var(--linea);padding:28px 0 40px;color:var(--gris);font-size:14px}
+footer a{color:var(--gris);margin-right:16px}
+@media (max-width:600px){table{font-size:14px}th,td{padding:8px}}

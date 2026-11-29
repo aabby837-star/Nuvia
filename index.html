@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nuvia</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Nuvia es una asistente de voz para tu ordenador y para tu negocio: agenda, tareas, estudio, correo, mensajes y atención a clientes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Concepto: un atardecer pixelado sobre tejados (Nuvia trabaja mientras cae la noche) y debajo la noche:
+   tinta azul noche, texto papel, ámbar de farola para la voz. Serif de periódico fina para titulares,
+   mono para etiquetas técnicas. Web de varias páginas: cada sección es una vista propia. */
+:root{
+  --noche:#0E0F16;      /* fondo */
+  --noche-2:#151724;    /* superficies */
+  --linea:#272A3B;      /* bordes */
+  --papel:#EEEAE0;      /* texto */
+  --gris:#9A9AAE;       /* texto secundario */
+  --farola:#FFC067;     /* acento: la voz */
+  --lila:#A99BEA;       /* estado "en pruebas" */
+  --verde:#8FD6A8;      /* estado "listo" */
+  --f-titulo:'Newsreader','Iowan Old Style','Palatino Linotype',Georgia,serif;
+  --f-texto:'Geist','Segoe UI',system-ui,-apple-system,sans-serif;
+  --f-mono:'Geist Mono','Cascadia Mono',Consolas,'Courier New',monospace;
+  --gutter-l:max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r:max(16px, env(safe-area-inset-right, 0px));
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--noche);color:var(--papel);font-family:var(--f-texto);font-size:16.5px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--noche)}
+h1,h2,h3{font-family:var(--f-titulo);font-weight:300;margin:0;line-height:1.04;letter-spacing:-0.015em;text-wrap:balance}
+h1 em,h2 em{font-style:italic;color:var(--farola)}
+p{margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--farola);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1180px;margin:0 auto;padding-left:var(--gutter-l);padding-right:var(--gutter-r)}
+.mono{font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase}
+.etiqueta{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gris);display:flex;align-items:center;gap:10px}
+.etiqueta::before{content:"";width:6px;height:6px;background:var(--farola);display:inline-block}
+
+/* ---------- navegación flotante ---------- */
+.nav{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:50;pointer-events:none;padding-block:14px;transition:background .3s,padding .3s,border-color .3s;border-bottom:1px solid transparent}
+.nav.solida{background:rgba(14,15,22,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:var(--linea);padding-block:8px;pointer-events:auto}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative}
+.marca{pointer-events:auto;display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--f-titulo);font-size:26px;font-weight:400;letter-spacing:-0.02em;color:var(--papel);text-shadow:0 1px 12px rgba(0,0,0,.35)}
+.marca i{width:10px;height:10px;background:var(--farola);display:inline-block;box-shadow:12px 0 0 rgba(255,192,103,.55),24px 0 0 rgba(255,192,103,.25);margin-right:24px}
+.menu{pointer-events:auto;display:flex;gap:4px;padding:5px;border-radius:14px;background:rgba(20,18,36,.55);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.menu a{text-decoration:none;font-size:14px;padding:8px 13px;border-radius:10px;color:#D9D5E8;transition:background .2s,color .2s}
+.menu a:hover{background:rgba(255,255,255,.08);color:#fff}
+.menu a[aria-current="page"]{background:rgba(255,255,255,.14);color:#fff}
+.menu a.cta-nav{background:var(--papel);color:#16131f;font-weight:500}
+.menu a.cta-nav:hover{background:#fff}
+.btn-menu{display:none;pointer-events:auto;border:1px solid rgba(255,255,255,.2);background:rgba(20,18,36,.6);backdrop-filter:blur(12px);border-radius:12px;width:44px;height:44px;cursor:pointer;padding:0}
+.btn-menu span{display:block;width:18px;height:1.5px;background:#fff;margin:5px auto}
+
+/* ---------- vistas (páginas) ---------- */
+.vista{display:none}
+.vista.activa{display:block;animation:entrar .55s cubic-bezier(.2,.7,.2,1)}
+@keyframes entrar{from{opacity:.001;transform:translateY(14px)}to{opacity:1;transform:none}}
+.cabecera{padding-block:150px 64px;border-bottom:1px solid var(--linea)}
+.cabecera h1{font-size:clamp(44px,7vw,96px);margin-top:22px;max-width:15ch}
+.cabecera .entradilla{margin-top:24px;font-size:19px;color:var(--gris);max-width:56ch}
+.cabecera .entradilla b{color:var(--papel);font-weight:500}
+section.bloque{padding-block:88px}
+section.bloque + section.bloque{border-top:1px solid var(--linea)}
+.bloque h2{font-size:clamp(34px,4.6vw,60px);max-width:18ch;margin-top:18px}
+.bloque .entradilla{margin-top:18px;color:var(--gris);font-size:18px;max-width:58ch}
+
+.boton{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 20px;border-radius:12px;font-size:15px;font-weight:500;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform .15s,background .2s,border-color .2s}
+.boton:active{transform:translateY(1px)}
+.boton.claro{background:var(--papel);color:#16131f}
+.boton.claro:hover{background:#fff}
+.boton.cristal{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.24);color:#fff;backdrop-filter:blur(10px)}
+.boton.cristal:hover{background:rgba(255,255,255,.18)}
+.boton.linea{background:transparent;border-color:var(--linea);color:var(--papel)}
+.boton.linea:hover{border-color:var(--papel)}
+.boton .flecha{font-family:var(--f-mono);transition:transform .2s}
+.boton:hover .flecha{transform:translateX(3px)}
+
+/* ---------- portada pixel ---------- */
+.portada{position:relative;min-height:clamp(600px,86vh,820px);overflow:hidden;background:#1a1b47}
+#escena{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.portada::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(18,12,44,.62) 0%,rgba(18,12,44,.38) 38%,rgba(18,12,44,0) 62%)}
+@media (max-width:980px){.portada::after{background:linear-gradient(180deg,rgba(18,12,44,.45) 0%,rgba(18,12,44,.35) 55%,rgba(18,12,44,0) 75%)}}
+.portada .wrap{position:relative;z-index:2;padding-top:150px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px}
+.portada h1{font-size:clamp(46px,6.4vw,88px);color:#fff;text-shadow:0 2px 30px rgba(20,10,40,.35);max-width:12ch;margin-top:20px}
+.portada h1 em{color:#FFD9A0}
+.portada .entradilla{margin-top:22px;font-size:18px;color:#ECE6FA;max-width:44ch;text-shadow:0 1px 14px rgba(20,10,40,.5)}
+.portada .acciones{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+.tareas{position:relative;align-self:start;margin-top:96px;display:flex;flex-direction:column;gap:8px;max-width:340px;justify-self:end;width:100%}
+.tarea{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:rgba(18,16,34,.55);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13.5px;color:#fff;box-shadow:0 10px 30px rgba(10,5,25,.25);transition:transform .5s cubic-bezier(.2,.7,.2,1),opacity .5s}
+.tarea .est{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#C9C2E8;white-space:nowrap;display:flex;align-items:center;gap:6px;border:0;padding:0}
+.tarea .est::before{content:"";width:7px;height:7px;background:var(--verde)}
+.tarea.curso .est::before{background:var(--farola);animation:parpadeo 1s steps(2) infinite}
+.tarea.nueva{opacity:0;transform:translateY(14px) scale(.98)}
+@keyframes parpadeo{50%{opacity:.2}}
+.tarea b{font-weight:500}
+
+/* ---------- onda de letras ---------- */
+.onda{position:relative;height:300px;border-block:1px solid var(--linea);background:var(--noche);overflow:hidden;cursor:crosshair;touch-action:pan-y}
+.onda canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.onda .pie{position:absolute;left:0;right:0;bottom:14px;z-index:2}
+.onda .pie .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--gris)}
+
+/* ---------- inicio: dos caminos + pasos ---------- */
+.caminos{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--linea);margin-top:48px}
+.camino{padding:34px;display:flex;flex-direction:column;gap:16px;text-decoration:none;min-height:300px;position:relative;transition:background .25s}
+.camino + .camino{border-left:1px solid var(--linea)}
+.camino:hover{background:var(--noche-2)}
+.camino h3{font-size:clamp(30px,3.2vw,42px)}
+.camino p{color:var(--gris);max-width:44ch}
+.camino .ir{margin-top:auto;display:flex;justify-content:space-between;align-items:center;color:var(--farola)}
+.camino ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.camino li{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--linea);padding:4px 8px;color:#C9C6D6}
+.pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:48px 0 0;border-top:1px solid var(--linea);list-style:none;padding:0}
+.pasos li{padding:28px 28px 0 0}
+.pasos li + li{padding-left:28px;border-left:1px solid var(--linea)}
+.pasos .n{font-family:var(--f-mono);color:var(--farola);font-size:13px}
+.pasos h3{font-size:28px;margin-top:14px}
+.pasos p{margin-top:10px;color:var(--gris)}
+
+/* ---------- para ti: consola de frases ---------- */
+.consola{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);border:1px solid var(--linea);margin-top:44px;background:var(--noche-2)}
+.frases{padding:22px;display:flex;flex-direction:column;gap:6px;border-right:1px solid var(--linea)}
+.frase{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid transparent;border-radius:10px;font-size:15px;color:#D7D4E4;transition:background .2s,border-color .2s}
+.frase:hover{background:rgba(255,255,255,.04)}
+.frase[aria-pressed="true"]{border-color:var(--linea);background:var(--noche);color:#fff}
+.frase .k{font-family:var(--f-mono);font-size:11px;color:var(--gris);min-width:22px}
+.frase:focus-visible{outline:2px solid var(--farola)}
+.pantalla{padding:28px;display:flex;flex-direction:column;gap:18px;min-height:380px;min-width:0}
+.linea-tu{font-family:var(--f-titulo);font-size:clamp(22px,2.4vw,30px);font-style:italic;color:#fff;min-height:1.3em}
+.barras{display:flex;align-items:center;gap:3px;height:46px;overflow:hidden}
+.barras i{display:block;flex:none;width:4px;background:var(--farola);height:4px;transition:height .12s}
+.linea-nuvia{font-size:18px;line-height:1.55;color:var(--papel);min-height:5em}
+.linea-nuvia .q{font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;color:var(--farola);display:block;margin-bottom:6px;text-transform:uppercase}
+.accion{margin-top:auto;display:inline-flex;align-self:flex-start;gap:10px;align-items:center;font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#C9C6D6;border:1px dashed #3a3d52;padding:7px 10px;opacity:0;transition:opacity .4s}
+.accion.ver{opacity:1}
+.cursor{display:inline-block;width:.5em;height:1em;background:var(--farola);vertical-align:-2px;margin-left:2px;animation:parpadeo 1s steps(2) infinite}
+
+.rejilla{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:48px;border-top:1px solid var(--linea);border-left:1px solid var(--linea)}
+.cosa{padding:26px;border-right:1px solid var(--linea);border-bottom:1px solid var(--linea);display:flex;flex-direction:column;gap:10px;transition:background .25s}
+.cosa:hover{background:var(--noche-2)}
+.cosa .mono{color:var(--farola);font-size:11px}
+.cosa h3{font-size:26px}
+.cosa p{color:var(--gris);font-size:15.5px}
+.cosa .di{font-family:var(--f-titulo);font-style:italic;color:#D9D5E8;font-size:17px;margin-top:auto;padding-top:6px}
+
+/* un día con Nuvia */
+.dia{margin-top:44px;border:1px solid var(--linea);padding:28px}
+.dia-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px 40px;flex-wrap:wrap}
+.reloj{font-family:var(--f-titulo);font-size:clamp(56px,8vw,110px);line-height:1;font-variant-numeric:tabular-nums;font-weight:300}
+.dia-msg{max-width:52ch;font-size:19px;color:var(--papel);min-height:5.2em;flex:1 1 320px}
+.dia-msg small{display:block;font-family:var(--f-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--farola);margin-bottom:8px}
+.pista{position:relative;margin-top:26px;height:44px}
+.pista input{position:absolute;inset:0;width:100%;margin:0;opacity:0;cursor:ew-resize;z-index:3;height:44px}
+.pista .riel{position:absolute;left:0;right:0;top:21px;height:2px;background:var(--linea)}
+.pista .lleno{position:absolute;left:0;top:21px;height:2px;background:var(--farola)}
+.pista .marca-h{position:absolute;top:12px;width:2px;height:20px;background:#4a4d66}
+.pista .marca-h.on{background:var(--farola)}
+.pista .tirador{position:absolute;top:10px;width:24px;height:24px;margin-left:-12px;background:var(--papel);border:4px solid var(--noche);box-shadow:0 0 0 1px var(--farola);pointer-events:none}
+.pista input:focus-visible ~ .tirador{box-shadow:0 0 0 3px var(--farola)}
+.horas{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:11px;color:var(--gris);margin-top:4px}
+
+/* ---------- negocios ---------- */
+.sectores{display:flex;flex-wrap:wrap;margin-top:0;border:1px solid var(--linea)}
+.sector{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 150px;padding:16px 18px;border-right:1px solid var(--linea);display:flex;flex-direction:column;gap:4px;transition:background .2s}
+.sector:last-child{border-right:0}
+.sector .mono{font-size:10.5px;color:var(--gris)}
+.sector span:last-child{font-family:var(--f-titulo);font-size:22px}
+.sector:hover{background:var(--noche-2)}
+.sector[aria-selected="true"]{background:var(--papel);color:#16131f}
+.sector[aria-selected="true"] .mono{color:#5b5870}
+.sector:focus-visible{outline:2px solid var(--farola);outline-offset:-2px}
+.escenario{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);border:1px solid var(--linea);border-top:0}
+.chat{padding:24px;display:flex;flex-direction:column;gap:10px;min-height:470px;background:var(--noche-2);border-right:1px solid var(--linea);min-width:0}
+.chat-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--linea);margin-bottom:6px}
+.chat-top b{font-family:var(--f-titulo);font-weight:400;font-size:24px}
+.burbuja{max-width:82%;padding:10px 14px;border-radius:14px;font-size:15px;line-height:1.45;animation:entrar .35s ease}
+.burbuja small{display:block;font-family:var(--f-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;opacity:.7;margin-bottom:2px}
+.burbuja.cli{background:#232638;align-self:flex-start;border-bottom-left-radius:4px}
+.burbuja.nuv{background:var(--farola);color:#1b1408;align-self:flex-end;border-bottom-right-radius:4px}
+.escribiendo{align-self:flex-end;display:flex;gap:4px;padding:12px 14px;background:rgba(255,192,103,.16);border-radius:14px}
+.escribiendo i{width:6px;height:6px;background:var(--farola);animation:salto 1s infinite}
+.escribiendo i:nth-child(2){animation-delay:.15s}.escribiendo i:nth-child(3){animation-delay:.3s}
+@keyframes salto{50%{transform:translateY(-4px);opacity:.5}}
+.registro{padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.registro h3{font-size:26px}
+.registro ol{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;border-top:1px solid var(--linea);min-height:150px}
+.registro li{display:grid;grid-template-columns:54px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--linea);font-size:14.5px;animation:entrar .35s ease}
+.registro li time{font-family:var(--f-mono);font-size:12px;color:var(--gris);padding-top:2px}
+.registro .nota{font-size:13px;color:var(--gris);margin-top:auto}
+.repetir{align-self:flex-start}
+
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--linea);margin-top:44px}
+.calc .ctrl{padding:28px;display:flex;flex-direction:column;gap:26px;border-right:1px solid var(--linea)}
+.campo label{display:flex;justify-content:space-between;gap:10px;font-size:15px;color:#D7D4E4}
+.campo output{font-family:var(--f-mono);color:var(--farola);font-variant-numeric:tabular-nums}
+.campo input[type=range]{width:100%;margin-top:12px;accent-color:var(--farola)}
+.calc .res{padding:28px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.calc .grande{font-family:var(--f-titulo);font-size:clamp(64px,9vw,120px);line-height:.9;font-variant-numeric:tabular-nums;font-weight:300}
+.calc .grande small{font-size:.26em;font-style:italic;color:var(--gris);margin-left:8px}
+.calc .supuesto{font-size:13.5px;color:var(--gris);max-width:46ch}
+
+/* ---------- planes ---------- */
+.conmutador{display:inline-flex;border:1px solid var(--linea);margin-top:30px;padding:3px;border-radius:12px;flex-wrap:wrap}
+.conmutador button{all:unset;cursor:pointer;padding:9px 16px;border-radius:9px;font-size:14px;color:var(--gris)}
+.conmutador button[aria-pressed="true"]{background:var(--papel);color:#16131f}
+.conmutador button:focus-visible{outline:2px solid var(--farola)}
+.planes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--linea)}
+.precio-nota{font-size:13.5px;color:var(--gris);margin-top:-6px}
+.plan.tocho{background:linear-gradient(180deg,#191b2b,var(--noche-2))}
+.plan.tocho h3{font-style:italic}
+.porque{margin-top:56px;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px;border-top:1px solid var(--linea);padding-top:40px}
+.porque ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.porque li{display:grid;grid-template-columns:48px 1fr;padding:16px 0;border-bottom:1px solid var(--linea)}
+.porque li span{font-family:var(--f-mono);color:var(--farola);font-size:12px;padding-top:4px}
+.porque li b{display:block;font-family:var(--f-titulo);font-weight:400;font-size:22px;margin-bottom:4px}
+.porque li p{color:var(--gris);font-size:15.5px}
+.plan{padding:28px 24px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--linea);transition:opacity .35s,background .35s;min-width:0}
+.plan:last-child{border-right:0}
+.plan.apagado{opacity:.35}
+.plan.destaca{background:var(--noche-2);box-shadow:inset 0 3px 0 var(--farola)}
+.plan > .mono{font-size:11px;color:var(--gris)}
+.plan h3{font-size:34px}
+.plan .para{color:var(--gris);font-size:15px;min-height:3em}
+.precio{font-family:var(--f-titulo);font-size:48px;line-height:1;font-variant-numeric:tabular-nums}
+.precio small{font-family:var(--f-texto);font-size:14px;color:var(--gris);margin-left:4px}
+.plan ul{list-style:none;padding:0;margin:4px 0 0;display:flex;flex-direction:column;gap:9px;font-size:14.5px}
+.plan li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;border-bottom:1px dotted #2f3247;padding-bottom:8px}
+.est{font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;padding:2px 6px;border:1px solid currentColor}
+.est.ok{color:var(--verde)}
+.est.prueba{color:var(--lila)}
+.est.dev{color:var(--gris)}
+.plan .boton{margin-top:auto;justify-content:center}
+.letra-pequena{margin-top:22px;font-size:14px;color:var(--gris);max-width:80ch}
+
+.ruta{margin-top:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--linea)}
+.ruta > div{padding:26px;border-right:1px solid var(--linea)}
+.ruta > div:last-child{border-right:0}
+.ruta h3{font-size:26px;margin:12px 0 14px}
+.ruta ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;color:#D7D4E4;font-size:15px}
+.ruta li::before{content:"— ";color:var(--gris)}
+
+/* ---------- contacto ---------- */
+.contacto-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--linea)}
+.contacto-grid > div,.contacto-grid > form{padding:30px}
+.contacto-grid > * + *{border-left:1px solid var(--linea)}
+.correo{font-family:var(--f-titulo);font-size:clamp(26px,3.4vw,44px);word-break:break-all;margin-top:14px;display:block;user-select:all}
+.form{display:flex;flex-direction:column;gap:16px}
+.form label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#D7D4E4}
+.form input,.form select,.form textarea{font:inherit;font-size:15px;color:var(--papel);background:var(--noche);border:1px solid var(--linea);border-radius:10px;padding:11px 12px;width:100%}
+.form textarea{min-height:110px;resize:vertical}
+.form input:focus,.form select:focus,.form textarea:focus{outline:none;border-color:var(--farola)}
+.aviso{font-size:14px;color:var(--verde);min-height:1.4em}
+.lista-si{margin:22px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;color:#D7D4E4}
+.lista-si li{display:grid;grid-template-columns:32px 1fr}
+.lista-si li span{font-family:var(--f-mono);color:var(--farola);font-size:12px;padding-top:3px}
+
+.acciones-gratis{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+.comparar{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--linea);margin-top:44px}
+.comparar > div{padding:30px}
+.comparar > div + div{border-left:1px solid var(--linea)}
+.comparar .completa{background:var(--noche-2)}
+.comparar h3{font-size:32px;margin:14px 0 18px}
+.comparar ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.comparar li{padding:11px 0;border-bottom:1px dotted #2f3247;display:flex;gap:12px}
+.comparar li::before{content:"";flex:none;width:7px;height:7px;margin-top:9px;background:var(--verde)}
+.comparar .completa li::before{background:var(--lila)}
+.requisitos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--linea);margin-top:44px}
+.requisitos > div{padding:22px;border-right:1px solid var(--linea);display:flex;flex-direction:column;gap:6px}
+.requisitos > div:last-child{border-right:0}
+.requisitos .mono{font-size:11px;color:var(--farola)}
+.requisitos b{font-family:var(--f-titulo);font-weight:400;font-size:24px;line-height:1.15}
+.requisitos small{color:var(--gris);font-size:13.5px}
+
+/* ---------- pie ---------- */
+.pie-web{border-top:1px solid var(--linea);padding-block:40px 48px;color:var(--gris);font-size:14px}
+.pie-web .wrap{display:grid;grid-template-columns:1.2fr repeat(3,minmax(0,1fr));gap:28px}
+.pie-web b{display:block;color:var(--papel);font-weight:500;margin-bottom:10px}
+.pie-web a{display:block;text-decoration:none;padding:3px 0}
+.pie-web a:hover{color:var(--papel)}
+.pie-web .grande{font-family:var(--f-titulo);font-size:40px;color:var(--papel);line-height:1}
+
+/* ---------- tablet y móvil ---------- */
+@media (max-width:980px){
+  .menu{display:none}
+  .btn-menu{display:block}
+  .menu.abierto{display:flex;position:absolute;top:56px;right:var(--gutter-r);flex-direction:column;min-width:220px;padding:8px}
+  .menu.abierto a{padding:12px 14px;font-size:16px}
+  .portada .wrap{grid-template-columns:1fr}
+  .tareas{justify-self:start;margin-top:8px;max-width:320px}
+  .caminos,.consola,.escenario,.calc,.contacto-grid,.comparar{grid-template-columns:1fr}
+  .comparar > div + div{border-left:0;border-top:1px solid var(--linea)}
+  .requisitos{grid-template-columns:1fr 1fr}
+  .requisitos > div{border-bottom:1px solid var(--linea)}
+  .camino + .camino,.contacto-grid > * + *{border-left:0;border-top:1px solid var(--linea)}
+  .frases,.chat,.calc .ctrl{border-right:0;border-bottom:1px solid var(--linea)}
+  .pasos,.ruta{grid-template-columns:1fr}
+  .pasos li,.pasos li + li{padding:24px 0;border-left:0;border-bottom:1px solid var(--linea)}
+  .ruta > div{border-right:0;border-bottom:1px solid var(--linea)}
+  .ruta > div:last-child{border-bottom:0}
+  .rejilla{grid-template-columns:1fr 1fr}
+  .porque{grid-template-columns:1fr}
+  .planes{grid-template-columns:1fr 1fr}
+  .plan:nth-child(2n){border-right:0}
+  .plan:nth-child(-n+2){border-bottom:1px solid var(--linea)}
+  .pie-web .wrap{grid-template-columns:1fr 1fr}
+}
+@media (max-width:600px){
+  .rejilla,.planes,.requisitos{grid-template-columns:1fr}
+  .requisitos > div{border-right:0}
+  .comparar > div{padding:20px}
+  .plan{border-right:0;border-bottom:1px solid var(--linea)}
+  .plan:last-child{border-bottom:0}
+  .sector{flex:1 1 33%;border-bottom:1px solid var(--linea);padding:12px 14px}
+  .sector span:last-child{font-size:18px}
+  .cabecera{padding-block:120px 48px}
+  section.bloque{padding-block:64px}
+  .portada .wrap{padding-top:110px}
+  .tareas .tarea:nth-child(n+3){display:none}
+  .onda{height:220px}
+  .camino,.chat,.registro,.pantalla,.frases,.dia,.calc .ctrl,.calc .res,.contacto-grid > div,.contacto-grid > form{padding:20px}
+  .burbuja{max-width:92%}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .vista.activa,.burbuja,.registro li{animation:none}
+  .tarea{transition:none}
+}
+</style>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="marca" href="#inicio" aria-label="Nuvia, ir al inicio"><i aria-hidden="true"></i>Nuvia</a>
+    <button class="btn-menu" id="btnMenu" type="button" aria-label="Abrir el menú" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
+    <nav class="menu" id="menu" aria-label="Principal">
+      <a href="#inicio">Inicio</a>
+      <a href="#para-ti">Para ti</a>
+      <a href="#negocios">Empresas</a>
+      <a href="#planes">Planes</a>
+      <a href="#contacto">Contacto</a>
+      <a href="#gratis" class="cta-nav">Prueba gratis</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ======================= INICIO ======================= -->
+<div class="vista" id="v-inicio" data-vista="inicio">
+  <div class="portada">
+    <canvas id="escena" aria-hidden="true"></canvas>
+    <div class="wrap">
+      <div>
+        <div class="etiqueta" style="color:#E7E0FA">Asistente de voz · Windows</div>
+        <h1>Le hablas.<br><em>Ella</em> se encarga.</h1>
+        <p class="entradilla">Nuvia vive en tu ordenador. Te recuerda lo importante, te ayuda a estudiar, contesta tus mensajes y, si tienes un negocio, atiende a tus clientes mientras tú trabajas.</p>
+        <div class="acciones">
+          <a class="boton claro" href="#gratis">Pruébala gratis <span class="flecha">→</span></a>
+          <a class="boton cristal" href="#para-ti">Ver lo que hace</a>
+        </div>
+      </div>
+      <div class="tareas" id="tareas" aria-label="Ejemplo de lo que Nuvia va haciendo"></div>
+    </div>
+  </div>
+
+  <div class="onda" id="onda">
+    <canvas id="ondaCanvas" aria-hidden="true"></canvas>
+    <div class="pie"><div class="wrap"><span class="mono">Pasa el ratón: así suena una frase</span><span class="mono">n · u · v · i · a</span></div></div>
+  </div>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Dos formas de usarla</div>
+      <h2>Una asistente para tu día. <em>Un equipo que no duerme</em> para tu empresa.</h2>
+      <div class="caminos">
+        <a class="camino" href="#para-ti">
+          <span class="mono" style="color:var(--farola)">Para ti · gratis o 11,99 €/mes</span>
+          <h3>Tu día, ordenado con la voz</h3>
+          <p>Tareas, recordatorios, exámenes, correo, música y tu ordenador. Se adelanta a lo que necesitas y te avisa también en el móvil.</p>
+          <ul><li>Tareas</li><li>Modo estudio</li><li>Pantalla</li><li>Correo</li><li>Spotify</li></ul>
+          <span class="ir"><span class="mono">Ver qué hace</span><span class="flecha">→</span></span>
+        </a>
+        <a class="camino" href="#negocios">
+          <span class="mono" style="color:var(--farola)">Para negocios y empresas · desde 39 €/mes</span>
+          <h3>Tu negocio, atendido aunque estés ocupado</h3>
+          <p>Desde una peluquería hasta una empresa grande: Nuvia contesta a tus clientes, toma citas y te avisa en el móvil. En las empresas, además, trabaja dentro de sus sistemas.</p>
+          <ul><li>Atención 24 h</li><li>Llamadas</li><li>Citas</li><li>Documentos</li><li>ERP y CRM</li><li>Servidor propio</li></ul>
+          <span class="ir"><span class="mono">Ver por sectores</span><span class="flecha">→</span></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Cómo se empieza</div>
+      <h2>Tres pasos y ya está trabajando</h2>
+      <ol class="pasos">
+        <li><span class="n">01 · 10 minutos</span><h3>La instalas</h3><p>Un instalador que lo hace todo y te pregunta antes de cada descarga. Funciona en Windows con una tarjeta gráfica normal.</p></li>
+        <li><span class="n">02 · 5 minutos</span><h3>Le cuentas</h3><p>Tus contactos, tu correo y, si tienes negocio, tus precios, horarios y servicios. Desde una ventana de ajustes.</p></li>
+        <li><span class="n">03 · desde ya</span><h3>Le hablas</h3><p>Dices «Nuvia» y lo que necesitas. Lo diario lo resuelve en tu ordenador, sin mandar tus datos fuera.</p></li>
+      </ol>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= PARA TI ======================= -->
+<div class="vista" id="v-para-ti" data-vista="para-ti">
+  <div class="cabecera">
+    <div class="wrap">
+      <div class="etiqueta">Nuvia Personal · para ti</div>
+      <h1>Dilo una vez. <em>Ella</em> se acuerda.</h1>
+      <p class="entradilla">Nuvia entiende el español hablado, con sus prisas y sus frases a medias. <b>Prueba a decirle algo</b>: estas son respuestas como las que da en un ordenador de verdad.</p>
+    </div>
+  </div>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Pruébala</div>
+      <h2>Elige una frase</h2>
+      <div class="consola">
+        <div class="frases" id="frases" role="group" aria-label="Frases de ejemplo"></div>
+        <div class="pantalla" aria-live="polite">
+          <div class="linea-tu" id="lineaTu"></div>
+          <div class="barras" id="barras" aria-hidden="true"></div>
+          <div class="linea-nuvia" id="lineaNuvia"></div>
+          <div class="accion" id="accion"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Se adelanta</div>
+      <h2>Un día con Nuvia</h2>
+      <p class="entradilla">No espera a que le preguntes. Arrastra el reloj y mira qué te diría en un día normal de exámenes.</p>
+      <div class="dia">
+        <div class="dia-top">
+          <div class="reloj" id="reloj">08:30</div>
+          <p class="dia-msg" id="diaMsg"></p>
+        </div>
+        <div class="pista" id="pista">
+          <input type="range" id="horaDia" min="420" max="1380" step="5" value="510" aria-label="Hora del día">
+          <div class="riel"></div><div class="lleno" id="lleno"></div>
+          <div class="tirador" id="tirador"></div>
+        </div>
+        <div class="horas"><span>07:00</span><span>11:00</span><span>15:00</span><span>19:00</span><span>23:00</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Todo lo que hace</div>
+      <h2>Lo que le puedes pedir</h2>
+      <div class="rejilla">
+        <div class="cosa"><span class="mono">Organización</span><h3>Tareas y compra</h3><p>Apunta, te lo recuerda a su hora y lo tacha cuando lo has hecho. También lleva la lista de la compra.</p><span class="di">«Recuérdame llamar a Pedro mañana a las 5»</span></div>
+        <div class="cosa"><span class="mono">Estudio</span><h3>Modo estudio</h3><p>Te pregunta de tus apuntes como en un examen y te corrige. Tarjetas de repaso, plan hasta el examen y bloques con descansos.</p><span class="di">«Pregúntame de historia»</span></div>
+        <div class="cosa"><span class="mono">Pantalla</span><h3>Te ayuda con lo que ves</h3><p>Mira el ejercicio, el error o el texto que tienes delante y te lo explica. Lo privado lo mira sin salir de tu ordenador.</p><span class="di">«Ayúdame con este ejercicio»</span></div>
+        <div class="cosa"><span class="mono">Mensajes</span><h3>WhatsApp y correo</h3><p>Redacta y envía, siempre preguntándote antes. Te avisa de los correos importantes y no de la publicidad.</p><span class="di">«Dile a mamá que llego a las 9»</span></div>
+        <div class="cosa"><span class="mono">Ordenador</span><h3>Tu PC, con la voz</h3><p>Abre y cierra programas, pone música en Spotify, ordena tus descargas y escribe donde le digas.</p><span class="di">«Ordena mis descargas»</span></div>
+        <div class="cosa"><span class="mono">Móvil</span><h3>Desde cualquier sitio</h3><p>Le escribes o le mandas un audio por Telegram y lo hace en tu ordenador. Sus avisos también te llegan ahí.</p><span class="di">«Mándame el informe al móvil»</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= NEGOCIOS ======================= -->
+<div class="vista" id="v-negocios" data-vista="negocios">
+  <div class="cabecera">
+    <div class="wrap">
+      <div class="etiqueta">Nuvia Negocio y Nuvia Autónoma</div>
+      <h1>Tus clientes preguntan. <em>Nuvia</em> contesta.</h1>
+      <p class="entradilla">Responde solo con la información que tú le das. Si algo necesita una persona, no se lo inventa: te avisa al momento en el móvil. <b>Elige tu sector</b> y mira una conversación de ejemplo.</p>
+    </div>
+  </div>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="sectores" role="tablist" aria-label="Sectores" id="sectores"></div>
+      <div class="escenario">
+        <div class="chat" id="chat" role="tabpanel" aria-live="polite"></div>
+        <div class="registro">
+          <h3>Lo que ha hecho Nuvia</h3>
+          <ol id="registro"></ol>
+          <button class="boton linea repetir" id="repetir" type="button">Repetir la conversación <span class="flecha">↺</span></button>
+          <p class="nota">Esto lo hace <b style="color:var(--papel);font-weight:500">Nuvia Negocio</b>, desde 39 €/mes. Negocios y datos inventados para el ejemplo: Nuvia responde con la información que tú cargues.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Cuentas rápidas</div>
+      <h2>¿Cuánto tiempo te devuelve?</h2>
+      <div class="calc">
+        <div class="ctrl">
+          <div class="campo"><label for="consultas">Consultas que recibes al día <output id="oConsultas" for="consultas">25</output></label><input type="range" id="consultas" min="5" max="200" step="5" value="25"></div>
+          <div class="campo"><label for="minutos">Minutos que tardas en cada una <output id="oMinutos" for="minutos">3</output></label><input type="range" id="minutos" min="1" max="10" step="1" value="3"></div>
+          <div class="campo"><label for="resuelve">Parte que Nuvia resuelve sola <output id="oResuelve" for="resuelve">70 %</output></label><input type="range" id="resuelve" min="30" max="90" step="5" value="70"></div>
+        </div>
+        <div class="res">
+          <span class="mono" style="color:var(--gris)">Al mes, más o menos</span>
+          <div class="grande"><span id="horas">23</span><small>horas para ti</small></div>
+          <p class="supuesto">Estimación con 26 días de apertura al mes. Las consultas que necesitan a una persona te llegan a ti, así que no cuentan.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Nuvia Autónoma · hoja de ruta</div>
+      <h2>Lo que hará por tu empresa</h2>
+      <p class="entradilla">Lo estamos construyendo con las primeras empresas, en un programa piloto. Esto es lo que podrá hacer y por qué te interesa.</p>
+      <div class="rejilla">
+        <div class="cosa"><span class="mono">En pruebas</span><h3>Atiende en todos los canales</h3><p>Chat de tu web, WhatsApp Business oficial y correo, con la misma información y las 24 horas.</p><span class="di">Ninguna consulta se queda sin respuesta de noche ni en fin de semana.</span></div>
+        <div class="cosa"><span class="mono">En desarrollo</span><h3>Coge el teléfono</h3><p>Responde llamadas, da citas y pasa a una persona cuando hace falta. Siempre avisa de que es una IA.</p><span class="di">Menos llamadas perdidas y una recepción libre para lo importante.</span></div>
+        <div class="cosa"><span class="mono">En desarrollo</span><h3>Un agente por departamento</h3><p>Ventas, atención al cliente, administración y recursos humanos, cada uno con sus propias reglas.</p><span class="di">Cada área tiene su asistente sin contratar más personas.</span></div>
+        <div class="cosa"><span class="mono">En desarrollo</span><h3>Sabe lo que sabe tu empresa</h3><p>Responde con tus manuales, tarifas, contratos y normas internas, y dice de qué documento sale cada respuesta.</p><span class="di">Respuestas exactas y comprobables, también para tus empleados.</span></div>
+        <div class="cosa"><span class="mono">En desarrollo</span><h3>Trabaja en tus sistemas</h3><p>Se conecta a tu ERP, CRM y agenda (Odoo, Holded, Salesforce, HubSpot…) y tiene API propia.</p><span class="di">Lo que hace queda registrado donde tu equipo ya trabaja.</span></div>
+        <div class="cosa"><span class="mono">En desarrollo</span><h3>Hace el trabajo repetitivo</h3><p>Presupuestos, facturas, seguimientos de clientes y recordatorios de cobro. Lo que pase de un límite te lo pide aprobar.</p><span class="di">Las tareas de siempre se hacen solas y tú mantienes el control.</span></div>
+        <div class="cosa"><span class="mono">En desarrollo</span><h3>Panel de dirección</h3><p>Qué se ha atendido, qué está pendiente, qué preguntan tus clientes y cuánto tiempo se ahorra cada semana.</p><span class="di">Decides con datos reales de tu día a día.</span></div>
+        <div class="cosa"><span class="mono">En desarrollo</span><h3>Tus datos, en tu casa</h3><p>Servidor dedicado en la Unión Europea o dentro de tu empresa, con modelos que funcionan sin salir de él.</p><span class="di">Cumples el RGPD y no dependes de servicios de fuera.</span></div>
+        <div class="cosa"><span class="mono">En desarrollo</span><h3>Con tu marca y tu equipo</h3><p>Nombre, voz y aspecto de tu empresa, varios usuarios con permisos y registro de todo lo que hace.</p><span class="di">Tus clientes ven tu marca y tú sabes quién hizo qué.</span></div>
+      </div>
+      <div style="margin-top:32px;display:flex;gap:10px;flex-wrap:wrap">
+        <a class="boton claro" href="#contacto" data-plan="Nuvia Autónoma para mi empresa">Solicitar el programa piloto <span class="flecha">→</span></a>
+        <a class="boton linea" href="#planes">Ver precios</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Con cuidado</div>
+      <h2>Lo que nunca hace</h2>
+      <div class="rejilla">
+        <div class="cosa"><span class="mono">Precios</span><h3>Inventarse precios</h3><p>Si un precio no está en tu información, dice que lo confirmas tú y te avisa.</p></div>
+        <div class="cosa"><span class="mono">Transparencia</span><h3>Hacerse pasar por persona</h3><p>Tus clientes saben desde el principio que les atiende una asistente, y pueden pedir hablar contigo.</p></div>
+        <div class="cosa"><span class="mono">Datos</span><h3>Mezclar tus datos</h3><p>Cada empresa tiene su propia base de datos. Los datos de clientes se tratan según el RGPD.</p></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= PLANES ======================= -->
+<div class="vista" id="v-planes" data-vista="planes">
+  <div class="cabecera">
+    <div class="wrap">
+      <div class="etiqueta">Planes · precios de lanzamiento</div>
+      <h1>Empieza pequeño. <em>Crece</em> cuando quieras.</h1>
+      <p class="entradilla">Cuatro formas de tener a Nuvia: probarla gratis, tenerla entera para ti, que atienda a los clientes de tu negocio o ponerla a trabajar en tu empresa. Precios de lanzamiento: te decimos qué está listo y qué no.</p>
+      <div class="conmutador" role="group" aria-label="Filtrar planes">
+        <button type="button" data-filtro="todos" aria-pressed="true">Todos</button>
+        <button type="button" data-filtro="ti" aria-pressed="false">Para mí</button>
+        <button type="button" data-filtro="negocio" aria-pressed="false">Para mi empresa</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="bloque" style="padding-top:48px">
+    <div class="wrap">
+      <div class="planes" id="planes">
+        <article class="plan" data-para="ti">
+          <span class="mono">Para probar</span><h3>Nuvia Gratis</h3><p class="para">Lo básico del día a día, gratis y sin fecha de caducidad.</p>
+          <div class="precio">0 €</div>
+          <p class="precio-nota">Sin tarjeta</p>
+          <ul>
+            <li>Tareas y lista de la compra <span class="est ok">Listo</span></li>
+            <li>Recordatorios y alarmas <span class="est ok">Listo</span></li>
+            <li>Tiempo, noticias y cuentas <span class="est ok">Listo</span></li>
+            <li>Programas, volumen y música <span class="est ok">Listo</span></li>
+            <li>Revisión diaria <span class="est ok">Listo</span></li>
+          </ul>
+          <a class="boton linea" href="#gratis">Pedir Nuvia Gratis</a>
+        </article>
+        <article class="plan destaca" data-para="ti">
+          <span class="mono" style="color:var(--farola)">La más completa para ti</span><h3>Nuvia Personal</h3><p class="para">Tu asistente entera, con todas las mejoras que vayan saliendo.</p>
+          <div class="precio">11,99 €<small>/mes</small></div>
+          <p class="precio-nota">o 119 € al año (dos meses gratis) · IVA incluido</p>
+          <ul>
+            <li>Todo lo de Gratis</li>
+            <li>Modo estudio <span class="est ok">Listo</span></li>
+            <li>Ayuda con la pantalla <span class="est ok">Listo</span></li>
+            <li>Telegram en el móvil <span class="est ok">Listo</span></li>
+            <li>Trabajos en Word y PDF <span class="est ok">Listo</span></li>
+            <li>Tus apuntes y documentos <span class="est ok">Listo</span></li>
+            <li>Fotos y vídeos en tu PC <span class="est ok">Listo</span></li>
+            <li>Correo por voz <span class="est ok">Listo</span></li>
+            <li>WhatsApp por voz <span class="est prueba">En pruebas</span></li>
+          </ul>
+          <a class="boton claro" href="#contacto" data-plan="Nuvia Personal">Quiero Nuvia Personal <span class="flecha">→</span></a>
+        </article>
+        <article class="plan" data-para="negocio">
+          <span class="mono">Negocios pequeños</span><h3>Nuvia Negocio</h3><p class="para">Atiende a tus clientes, toma citas y te avisa en el móvil.</p>
+          <div class="precio">39 €<small>/mes</small></div>
+          <p class="precio-nota">Precio de lanzamiento · IVA no incluido</p>
+          <ul>
+            <li>Nuvia Personal para ti</li>
+            <li>Chat de tu web <span class="est prueba">En pruebas</span></li>
+            <li>Citas automáticas <span class="est prueba">En pruebas</span></li>
+            <li>Avisos al móvil del dueño <span class="est ok">Listo</span></li>
+            <li>Panel del dueño <span class="est prueba">En pruebas</span></li>
+            <li>WhatsApp Business <span class="est dev">En desarrollo</span></li>
+          </ul>
+          <a class="boton linea" href="#contacto" data-plan="Nuvia Negocio para mi negocio">Quiero Nuvia Negocio</a>
+        </article>
+        <article class="plan tocho" data-para="negocio">
+          <span class="mono">Programa piloto · empresas</span><h3>Nuvia Autónoma</h3><p class="para">Agentes que hacen el trabajo repetitivo de tu empresa, dentro de tus sistemas.</p>
+          <div class="precio"><span style="font-size:.42em;font-style:italic;color:var(--gris)">desde </span>390 €<small>/mes</small></div>
+          <p class="precio-nota">+ implantación a medida desde 2.900 € · IVA no incluido</p>
+          <ul>
+            <li>Chat web y citas <span class="est prueba">En pruebas</span></li>
+            <li>WhatsApp Business oficial <span class="est dev">En desarrollo</span></li>
+            <li>Llamadas con IA <span class="est dev">En desarrollo</span></li>
+            <li>Agentes por departamento <span class="est dev">En desarrollo</span></li>
+            <li>Responde con tus documentos <span class="est dev">En desarrollo</span></li>
+            <li>Conexión con ERP y CRM <span class="est dev">En desarrollo</span></li>
+            <li>Servidor propio en la UE <span class="est dev">En desarrollo</span></li>
+            <li>Panel de dirección <span class="est dev">En desarrollo</span></li>
+          </ul>
+          <a class="boton linea" href="#contacto" data-plan="Nuvia Autónoma para mi empresa">Solicitar el programa piloto</a>
+        </article>
+      </div>
+      <p class="letra-pequena">Precios de lanzamiento: pueden cambiar antes de abrir las altas. En Nuvia Negocio y Nuvia Autónoma, los servicios de terceros (API oficial de WhatsApp Business, líneas de teléfono) se pagan aparte.</p>
+
+      <div class="porque">
+        <div>
+          <div class="etiqueta">Nuvia Autónoma</div>
+          <h2 style="font-size:clamp(30px,3.6vw,46px);margin-top:18px">¿Por qué le interesa a una empresa grande?</h2>
+          <p class="entradilla">Porque cuesta menos que un puesto de trabajo y atiende como varios, sin vacaciones ni horarios, y los datos se quedan en la empresa.</p>
+          <a class="boton linea" href="#negocios" style="margin-top:22px">Ver todo lo que hará</a>
+        </div>
+        <ol>
+          <li><span>01</span><div><b>Escala sin contratar</b><p>Cuando suben las consultas, Nuvia atiende más. No hay que buscar, formar ni cubrir a nadie.</p></div></li>
+          <li><span>02</span><div><b>Abierta las 24 horas</b><p>Noches, fines de semana y festivos con la misma calidad, en todos los canales a la vez.</p></div></li>
+          <li><span>03</span><div><b>Datos que no salen</b><p>En un servidor de la empresa o en la UE. Cumple el RGPD y no depende de servicios de fuera.</p></div></li>
+          <li><span>04</span><div><b>Control total</b><p>Reglas por departamento, aprobación humana para lo importante y registro de cada acción.</p></div></li>
+          <li><span>05</span><div><b>Se adapta a lo que ya usas</b><p>Trabaja dentro de tu ERP, CRM y agenda, y con tu marca.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="ruta">
+        <div><span class="est ok">Listo</span><h3>Funciona hoy</h3><ul><li>Asistente de voz en Windows</li><li>Tareas, recordatorios y avisos</li><li>Modo estudio y ayuda con la pantalla</li><li>Correo, PDFs y búsquedas</li><li>Telegram en el móvil</li><li>Revisión diaria de que todo funciona</li></ul></div>
+        <div><span class="est prueba">En pruebas</span><h3>Probándose ahora</h3><ul><li>Chat web para tu negocio</li><li>Citas y captación de clientes</li><li>Panel del dueño</li><li>WhatsApp de escritorio</li></ul></div>
+        <div><span class="est dev">En desarrollo</span><h3>Lo siguiente</h3><ul><li>Llamadas atendidas con IA</li><li>WhatsApp Business oficial</li><li>Presupuestos y facturas</li><li>Varios usuarios por empresa</li></ul></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= PRUEBA GRATIS ======================= -->
+<div class="vista" id="v-gratis" data-vista="gratis">
+  <div class="cabecera">
+    <div class="wrap">
+      <div class="etiqueta">Nuvia Gratis · 0 €</div>
+      <h1>Pruébala en tu casa. <em>Gratis.</em></h1>
+      <p class="entradilla">Una Nuvia de verdad, en tu ordenador, con lo básico para el día a día. Sin tarjeta y sin fecha de caducidad. <b>Si te gusta y quieres más</b>, nos escribes y te pasamos a Nuvia Personal.</p>
+      <div class="acciones-gratis">
+        <a class="boton claro" id="btnGratis" href="#contacto">Pedir Nuvia Gratis <span class="flecha">→</span></a>
+        <a class="boton linea" href="#planes">Ver los planes</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Qué trae</div>
+      <h2>Lo que hace gratis y lo que hace Nuvia Personal</h2>
+      <div class="comparar">
+        <div>
+          <span class="est ok">Gratis</span>
+          <h3>Nuvia Gratis</h3>
+          <ul>
+            <li>Tareas y lista de la compra por voz</li>
+            <li>Recordatorios, alarmas y temporizadores</li>
+            <li>Avisos de lo que tienes pendiente</li>
+            <li>El tiempo y las noticias</li>
+            <li>Cuentas, cambio de moneda y traducciones</li>
+            <li>Abrir y cerrar programas, volumen y brillo</li>
+            <li>Música en Spotify y vídeos en YouTube</li>
+            <li>Revisión diaria de que todo funciona</li>
+          </ul>
+        </div>
+        <div class="completa">
+          <span class="est prueba">Nuvia Personal · 11,99 €/mes</span>
+          <h3>Todo lo anterior y además</h3>
+          <ul>
+            <li>Modo estudio: preguntas de examen, tarjetas y plan</li>
+            <li>Ayuda con lo que tienes en la pantalla</li>
+            <li>WhatsApp y correo por voz</li>
+            <li>Control desde el móvil por Telegram</li>
+            <li>Trabajos e informes en Word y PDF</li>
+            <li>Responde con tus apuntes y documentos</li>
+            <li>Fotos y vídeos creados en tu ordenador</li>
+            <li>Aprende de ti y se adelanta a lo que necesitas</li>
+          </ul>
+        </div>
+      </div>
+      <p class="letra-pequena">Si te gusta, no hace falta reinstalar nada: compras Nuvia Personal, te llega una clave por correo, le dices a Nuvia «activa mi licencia» y la pegas. Si le pides algo de la versión completa antes de tenerla, te lo dice.</p>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <div class="wrap">
+      <div class="etiqueta">Antes de descargar</div>
+      <h2>Lo que necesita tu ordenador</h2>
+      <div class="requisitos">
+        <div><span class="mono">Sistema</span><b>Windows 10 u 11</b></div>
+        <div><span class="mono">Memoria</span><b>16 GB de RAM</b><small>recomendado</small></div>
+        <div><span class="mono">Tarjeta gráfica</span><b>NVIDIA, 6 GB</b><small>recomendada, para que conteste rápido</small></div>
+        <div><span class="mono">Espacio</span><b>8 GB libres</b></div>
+        <div><span class="mono">Micrófono</span><b>Cualquiera</b><small>el del portátil vale</small></div>
+      </div>
+      <ol class="pasos">
+        <li><span class="n">01</span><h3>Pídela</h3><p>Te mandamos el enlace de descarga: un instalador, «Instalar Nuvia.exe». Lo grande (su cerebro y su voz) se descarga al abrirla.</p></li>
+        <li><span class="n">02</span><h3>Instálala</h3><p>Abre «Instalar Nuvia.exe». Si Windows dice «Windows protegió su PC», pulsa «Más información» y «Ejecutar de todas formas»: sale con todos los programas nuevos sin firma de pago. No pide contraseña de administrador.</p></li>
+        <li><span class="n">03</span><h3>Háblale</h3><p>Di «Nuvia» y lo que necesites. Prueba con «apúntame comprar pan» o «pon un temporizador de 10 minutos».</p></li>
+      </ol>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= CONTACTO ======================= -->
+<div class="vista" id="v-contacto" data-vista="contacto">
+  <div class="cabecera">
+    <div class="wrap">
+      <div class="etiqueta">Contacto · prueba gratuita</div>
+      <h1>Cuéntanos qué <em>te quita</em> tiempo.</h1>
+      <p class="entradilla">Te respondemos con un plan de prueba para tu caso. Sin compromiso y sin llamadas comerciales insistentes.</p>
+    </div>
+  </div>
+  <section class="bloque" style="padding-top:48px">
+    <div class="wrap">
+      <div class="contacto-grid">
+        <div>
+          <span class="mono" style="color:var(--gris)">Escríbenos a</span>
+          <span class="correo" id="correo">aabby837@gmail.com</span>
+          <div style="margin-top:18px"><button class="boton linea" id="copiarCorreo" type="button">Copiar el correo</button></div>
+          <ul class="lista-si">
+            <li><span>01</span>Qué tipo de negocio tienes, o si es para ti.</li>
+            <li><span>02</span>Qué te gustaría que hiciera Nuvia.</li>
+            <li><span>03</span>Cuántas consultas o mensajes recibes al día, más o menos.</li>
+          </ul>
+        </div>
+        <form class="form" id="form" novalidate>
+          <span class="mono" style="color:var(--gris)">O prepara aquí tu mensaje</span>
+          <label for="fNombre">Tu nombre<input id="fNombre" name="nombre" autocomplete="name" placeholder="Marta García"></label>
+          <label for="fTipo">Para qué la quieres
+            <select id="fTipo" name="tipo">
+              <option>Prueba gratis de Nuvia</option><option>Nuvia Personal</option>
+              <option>Nuvia Negocio para mi negocio</option><option>Nuvia Autónoma para mi empresa</option><option>Otra cosa</option>
+            </select>
+          </label>
+          <label for="fMensaje">Qué te gustaría que hiciera<textarea id="fMensaje" name="mensaje" placeholder="Que conteste a los clientes por las tardes y me apunte las citas."></textarea></label>
+          <button class="boton claro" type="submit" style="align-self:flex-start">Copiar mi mensaje <span class="flecha">→</span></button>
+          <p class="aviso" id="avisoForm" role="status"></p>
+        </form>
+      </div>
+      <p class="letra-pequena">Usaremos tu correo solo para contestarte. No lo compartimos y puedes pedir que lo borremos cuando quieras. Más detalles en la <a href="privacidad.html" style="color:inherit">política de privacidad</a>.</p>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer class="pie-web">
+  <div class="wrap">
+    <div><span class="grande">Nuvia</span><p style="margin-top:12px;max-width:32ch">Asistente de voz para tu ordenador y para tu negocio. Hecha en España.</p></div>
+    <div><b>Producto</b><a href="#para-ti">Para ti</a><a href="#negocios">Negocios</a><a href="#planes">Planes</a></div>
+    <div><b>Sectores</b><a href="#negocios" data-sector="peluqueria">Peluquerías</a><a href="#negocios" data-sector="clinica">Clínicas</a><a href="#negocios" data-sector="restaurante">Restaurantes</a><a href="#negocios" data-sector="taller">Talleres</a></div>
+    <div><b>Contacto</b><a href="#gratis">Prueba gratis</a><a href="#contacto">Escríbenos</a><a href="privacidad.html">Privacidad</a><a href="condiciones.html">Condiciones de uso</a><a href="aviso-legal.html">Aviso legal</a><span style="display:block;padding:3px 0">© 2026 Nuvia · Abby Álvarez</span></div>
+  </div>
+</footer>
+
+<script>
+(function(){
+"use strict";
+var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function activa(nombre){ return document.getElementById('v-' + nombre).classList.contains('activa'); }
+function dos(n){ return String(n).padStart(2, '0'); }
+
+/* =============== rutas: cada sección es una página =============== */
+var VISTAS = ['inicio', 'para-ti', 'negocios', 'planes', 'gratis', 'contacto'];
+var iniciadas = {};
+var menu = document.getElementById('menu'), btnMenu = document.getElementById('btnMenu');
+function mostrar(){
+  var h = (location.hash || '#inicio').slice(1);
+  if (VISTAS.indexOf(h) < 0) h = 'inicio';
+  document.querySelectorAll('.vista').forEach(function(v){ v.classList.toggle('activa', v.dataset.vista === h); });
+  document.querySelectorAll('.menu a').forEach(function(a){
+    if (a.getAttribute('href') === '#' + h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  menu.classList.remove('abierto'); btnMenu.setAttribute('aria-expanded', 'false');
+  window.scrollTo(0, 0);
+  if (!iniciadas[h]) { iniciadas[h] = true; (ARRANQUE[h] || function(){})(); }
+  (AL_ENTRAR[h] || function(){})();
+}
+btnMenu.addEventListener('click', function(){
+  var a = menu.classList.toggle('abierto'); btnMenu.setAttribute('aria-expanded', a ? 'true' : 'false');
+});
+document.querySelectorAll('[data-sector]').forEach(function(a){
+  a.addEventListener('click', function(){ sectorPedido = a.dataset.sector; if (activa('negocios')) elegir(sectorPedido); });
+});
+
+/* =============== escena pixel: atardecer sobre tejados =============== */
+function escena(){
+  var cv = document.getElementById('escena'), g = cv.getContext('2d');
+  var W = 320, H = 180, capas = {}, ventanas = [], nubes = [], estrellas = [], pajaros = [], gato = null, hz = 0, sem = 7;
+  function rnd(){ sem = (sem * 16807) % 2147483647; return (sem - 1) / 2147483646; }
+  function hex(c){ return [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)]; }
+  var BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  var CIELO = ['#191a46', '#2c2463', '#4a2f74', '#7c3d7f', '#b9507d', '#e8707a', '#f79a6c', '#ffc27a'].map(hex);
+  function lienzo(){ var c = document.createElement('canvas'); c.width = W; c.height = H; return c; }
+  function construir(){
+    sem = 7;
+    var r = cv.getBoundingClientRect();
+    H = r.width < 700 ? 210 : 180;
+    W = Math.max(120, Math.round(H * r.width / Math.max(1, r.height)));
+    cv.width = W; cv.height = H;
+    hz = Math.round(H * 0.68);
+    /* cielo con tramado de juego antiguo, y el sol a rayas */
+    var fondo = lienzo(), fg = fondo.getContext('2d'), img = fg.createImageData(W, H), d = img.data;
+    var sx = Math.round(W * (W > 260 ? 0.64 : 0.72)), sy = hz + 3, sr = Math.round(H * 0.13);
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var f = Math.min(1, y / hz) * (CIELO.length - 1), i = Math.floor(f), fr = f - i;
+      var c = CIELO[Math.min(CIELO.length - 1, fr * 16 > BAYER[y % 4][x % 4] ? i + 1 : i)];
+      var dx = x - sx, dy = y - sy;
+      if (dx * dx + dy * dy < sr * sr && y < hz + 2) {
+        var franja = y > sy - sr * 0.45 && (((y - sy) % 4 + 4) % 4 === 0);
+        if (!franja) c = dy * dy + dx * dx < (sr - 2) * (sr - 2) ? [255, 226, 160] : [255, 200, 120];
+      }
+      var p = (y * W + x) * 4; d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+    }
+    fg.putImageData(img, 0, 0);
+    capas.fondo = fondo;
+    estrellas = [];
+    for (var s = 0; s < W * 0.12; s++) estrellas.push({x: Math.floor(rnd() * W), y: Math.floor(rnd() * hz * 0.35), f: rnd() * 6});
+    nubes = [];
+    for (var n = 0; n < Math.max(4, Math.round(W / 70)); n++) nubes.push(nube(14 + rnd() * 26, 5 + rnd() * 6, rnd() * W, 10 + rnd() * hz * 0.5, 0.6 + rnd() * 1.4));
+    /* delante: colinas, ciudad con ventanas y tejados de teja árabe */
+    var frente = lienzo(), q = frente.getContext('2d');
+    function px(x, y, w, h, col){ q.fillStyle = col; q.fillRect(x, y, w, h); }
+    for (var x2 = 0; x2 < W; x2++) {
+      var a = Math.round(Math.sin(x2 * 0.031) * 4 + Math.sin(x2 * 0.011 + 2) * 5);
+      px(x2, hz - 6 + a, 1, H, '#6a3a6c');
+    }
+    ventanas = [];
+    var xb = -2, base = hz + 10;
+    while (xb < W) {
+      var bw = 5 + Math.floor(rnd() * 10), bh = 8 + Math.floor(rnd() * (H * 0.14));
+      if (rnd() < 0.08) bh += 18;
+      px(xb, base - bh, bw, H, rnd() < 0.5 ? '#2e2048' : '#36264f');
+      if (rnd() < 0.25) px(xb + Math.floor(bw / 2), base - bh - 4, 1, 4, '#2e2048');
+      for (var wy = base - bh + 2; wy < base - 1; wy += 3) for (var wx = xb + 1; wx < xb + bw - 1; wx += 2)
+        if (rnd() < 0.55) ventanas.push({x: wx, y: wy, on: rnd() < 0.45});
+      xb += bw + (rnd() < 0.3 ? 1 : 0);
+    }
+    px(0, base, W, H, '#2a1d42');
+    var techo = Math.round(H * 0.79), tejas = ['#a5452f', '#bf5a3c'];
+    var tramos = [[-10, W * 0.42, techo + 4, 0.18], [W * 0.38, W * 0.78, techo - 6, 0.26], [W * 0.74, W + 10, techo + 8, 0.14]];
+    tramos.forEach(function(t, k){
+      var x0 = Math.round(t[0]), x1 = Math.round(t[1]), cima = Math.round(t[2]), pend = t[3], mid = (x0 + x1) / 2;
+      for (var x3 = x0; x3 < x1; x3++) {
+        var top = Math.round(cima + Math.abs(x3 - mid) * pend);
+        for (var y3 = top; y3 < H; y3++) {
+          var fila = Math.floor((y3 - top) / 3), col = tejas[(fila + k) % 2];
+          if ((y3 - top) % 3 === 0) col = '#d77650';
+          if ((x3 + fila * 2) % 5 === 0) col = '#6e2c22';
+          px(x3, y3, 1, 1, col);
+        }
+        px(x3, top - 1, 1, 1, '#e48a5f');
+      }
+      var cx = Math.round(x0 + (x1 - x0) * (k === 1 ? 0.72 : 0.28));
+      var ct = Math.round(cima + Math.abs(cx - mid) * pend);
+      px(cx, ct - 10, 6, 11, '#7d3426'); px(cx - 1, ct - 11, 8, 2, '#5a241b');
+      if (k === 1) gato = {x: Math.round(mid) - 3, y: cima - 8};
+      if (k === 0) { var ax = Math.round(mid) + 6; px(ax, cima - 14, 1, 14, '#241a33'); px(ax - 4, cima - 12, 9, 1, '#241a33'); px(ax - 3, cima - 9, 7, 1, '#241a33'); }
+    });
+    /* el borde de abajo se deshace en píxeles hacia la noche */
+    for (var y4 = H - 16; y4 < H; y4++) for (var x4 = 0; x4 < W; x4++) {
+      var prob = (y4 - (H - 16)) / 16;
+      if (rnd() < prob * prob * 1.3) px(x4, y4, 1, 1, '#0E0F16');
+    }
+    px(0, H - 2, W, 2, '#0E0F16');
+    capas.frente = frente;
+    pajaros = [{x: W * 0.2, y: hz * 0.42, v: 0.22}, {x: W * 0.26, y: hz * 0.37, v: 0.22}, {x: W * 0.8, y: hz * 0.3, v: 0.15}];
+  }
+  function nube(w, h, x, y, v){
+    var c = document.createElement('canvas'); c.width = Math.ceil(w) + 4; c.height = Math.ceil(h) + 4;
+    var q = c.getContext('2d'), bolas = [];
+    for (var i = 0; i < 5; i++) bolas.push({x: 2 + (i + 0.5) * w / 5, y: 2 + h * (0.55 + (i % 2) * 0.1), r: h * (0.45 + rnd() * 0.35)});
+    for (var yy = 0; yy < c.height; yy++) for (var xx = 0; xx < c.width; xx++) {
+      var dentro = bolas.some(function(b){ var dx = xx - b.x, dy = (yy - b.y) * 1.4; return dx * dx + dy * dy < b.r * b.r * 2.2; });
+      if (!dentro) continue;
+      q.fillStyle = yy < c.height * 0.38 ? '#ffd6b8' : (yy > c.height * 0.7 ? '#b85f82' : '#f3a091');
+      q.fillRect(xx, yy, 1, 1);
+    }
+    return {c: c, x: x, y: Math.round(y), v: v * 0.05};
+  }
+  var t = 0, ultimo = 0;
+  function pintar(){
+    g.drawImage(capas.fondo, 0, 0);
+    estrellas.forEach(function(s){
+      var a = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.04 + s.f));
+      g.fillStyle = 'rgba(255,240,255,' + a.toFixed(2) + ')'; g.fillRect(s.x, s.y, 1, 1);
+    });
+    g.globalAlpha = 0.8;
+    nubes.forEach(function(n){
+      if (!reduce) { n.x += n.v; if (n.x > W + 10) n.x = -n.c.width - 10; }
+      g.drawImage(n.c, Math.round(n.x), n.y);
+    });
+    g.globalAlpha = 1;
+    g.fillStyle = '#2a1d42';
+    pajaros.forEach(function(p, i){
+      if (!reduce) { p.x += p.v; if (p.x > W + 5) p.x = -5; }
+      var ala = Math.floor(t / 6 + i) % 2, x = Math.round(p.x), y = Math.round(p.y + Math.sin(t * 0.05 + i) * 1.5);
+      g.fillRect(x, y, 1, 1); g.fillRect(x - 1, y - ala, 1, 1); g.fillRect(x + 1, y - ala, 1, 1); g.fillRect(x - 2, y - 1 + ala, 1, 1); g.fillRect(x + 2, y - 1 + ala, 1, 1);
+    });
+    g.drawImage(capas.frente, 0, 0);
+    ventanas.forEach(function(v){
+      if (!reduce && Math.random() < 0.0015) v.on = !v.on;
+      g.fillStyle = v.on ? '#ffd27a' : '#3e2e5c'; g.fillRect(v.x, v.y, 1, 1);
+    });
+    if (gato) {          /* un gato mira el atardecer desde el tejado */
+      var G = gato;
+      g.fillStyle = '#1c1428';
+      g.fillRect(G.x + 1, G.y + 2, 4, 6); g.fillRect(G.x + 1, G.y, 1, 2); g.fillRect(G.x + 4, G.y, 1, 2); g.fillRect(G.x, G.y + 5, 6, 3);
+      var cola = Math.floor(t / 14) % 2;
+      g.fillRect(G.x + 6, G.y + 7, 2, 1); g.fillRect(G.x + 7 + cola, G.y + 5, 1, 2);
+      g.fillStyle = '#ffd27a'; g.fillRect(G.x + 2, G.y + 2, 1, 1); g.fillRect(G.x + 4, G.y + 2, 1, 1);
+    }
+  }
+  function bucle(ahora){
+    if (ahora - ultimo > 83) { ultimo = ahora; t++; if (activa('inicio')) pintar(); }
+    requestAnimationFrame(bucle);
+  }
+  construir(); pintar();
+  var tr; window.addEventListener('resize', function(){ clearTimeout(tr); tr = setTimeout(function(){ construir(); pintar(); }, 120); });
+  if (!reduce) requestAnimationFrame(bucle);
+}
+
+/* =============== tarjetas que van apareciendo en la portada =============== */
+function tarjetas(){
+  var caja = document.getElementById('tareas');
+  var lista = [
+    ['Recordatorio puesto', 'llamar a Pedro · 17:00'],
+    ['Correo importante', 'resumido en 2 frases'],
+    ['Cita reservada', 'Salón Marta · sábado 11:00'],
+    ['Examen de historia', 'repaso de 5 preguntas'],
+    ['Lista de la compra', 'leche y huevos'],
+    ['Revisión diaria', 'todo funciona'],
+    ['Cliente nuevo', 'aviso enviado al móvil']
+  ];
+  var i = 0;
+  function crear(item, enCurso){
+    var el = document.createElement('div');
+    el.className = 'tarea' + (enCurso ? ' curso nueva' : '');
+    el.innerHTML = '<span class="est"></span><span><b></b> · <span></span></span>';
+    el.querySelector('.est').textContent = enCurso ? 'En curso' : 'Hecho';
+    el.querySelector('b').textContent = item[0];
+    el.querySelector('span span').textContent = item[1];
+    return el;
+  }
+  for (; i < 3; i++) caja.appendChild(crear(lista[i], false));
+  if (reduce) return;
+  setInterval(function(){
+    if (!activa('inicio')) return;
+    var el = crear(lista[i % lista.length], true); i++;
+    caja.appendChild(el);
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.remove('nueva'); }); });
+    setTimeout(function(){ el.classList.remove('curso'); el.querySelector('.est').textContent = 'Hecho'; }, 1600);
+    if (caja.children.length > 4) {
+      var v = caja.firstElementChild; v.style.opacity = '0'; v.style.transform = 'translateY(-10px)';
+      setTimeout(function(){ v.remove(); }, 450);
+    }
+  }, 3200);
+}
+
+/* =============== onda de voz hecha de letras =============== */
+function onda(){
+  var caja = document.getElementById('onda'), cv = document.getElementById('ondaCanvas'), g = cv.getContext('2d');
+  var w = 0, h = 0, raton = {x: -999, f: 0}, t = 0, LETRAS = 'nuvia';
+  function medir(){
+    var r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = r.width; h = r.height; cv.width = w * dpr; cv.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  caja.addEventListener('pointermove', function(e){ raton.x = e.clientX - cv.getBoundingClientRect().left; raton.f = 1; });
+  caja.addEventListener('pointerleave', function(){ raton.f = 0; });
+  function pintar(){
+    g.clearRect(0, 0, w, h);
+    var cw = 11, ch = 16, cols = Math.ceil(w / cw), filas = Math.floor((h - 34) / ch), mid = filas / 2;
+    g.font = '500 12px "Geist Mono", Consolas, monospace'; g.textBaseline = 'top';
+    for (var c = 0; c < cols; c++) {
+      var x = c * cw;
+      var amp = Math.abs(Math.sin(c * 0.09 + t * 0.9) * Math.sin(c * 0.023 - t * 0.45)) * 0.75 + 0.06;
+      if (raton.f) { var dd = (x - raton.x) / 120; amp += Math.exp(-dd * dd) * 0.55; }
+      amp = Math.min(1, amp) * mid;
+      for (var f = 0; f < filas; f++) {
+        var dist = Math.abs(f + 0.5 - mid), y = 12 + f * ch;
+        if (dist < amp) {
+          var borde = amp - dist < 1.2;
+          g.fillStyle = borde ? 'rgba(255,192,103,0.45)' : 'rgba(255,192,103,' + (0.55 + 0.45 * (1 - dist / mid)).toFixed(2) + ')';
+          g.fillText(borde ? ':' : LETRAS[(c + f) % 5], x, y);
+        } else if ((c + f) % 4 === 0) {
+          g.fillStyle = 'rgba(154,154,174,0.16)'; g.fillText('·', x, y);
+        }
+      }
+    }
+  }
+  var ultimo = 0;
+  function bucle(a){
+    if (a - ultimo > 45) { ultimo = a; t += 0.05; if (activa('inicio')) pintar(); }
+    requestAnimationFrame(bucle);
+  }
+  medir(); pintar();
+  window.addEventListener('resize', function(){ medir(); pintar(); });
+  if (!reduce) requestAnimationFrame(bucle);
+}
+
+/* =============== para ti: frases de prueba =============== */
+var FRASES = [
+  ['Recuérdame llamar a Pedro mañana a las 5', 'Apuntado: llamar a Pedro. Te lo recuerdo mañana a las 17:00.', 'Recordatorio · mañana 17:00'],
+  ['Pregúntame de la Revolución francesa', 'Vamos allá: cinco preguntas. Si no sabes una, di «paso». Pregunta 1: ¿en qué año empezó la Revolución francesa?', 'Modo estudio · corrige cada respuesta'],
+  ['Ayúdame con este ejercicio', 'Hay que despejar la x: restas 6 a los dos lados y te queda 2x igual a 14, así que x vale 7. Te lo he dejado escrito en la ventana.', 'Mira tu pantalla · paso a paso'],
+  ['¿Qué tengo pendiente?', 'Tienes 3 cosas: entregar el trabajo de física el viernes, sacar la basura hoy a las 21:00 e ir al médico el jueves a las 10:30.', 'Lista de tareas'],
+  ['Añade leche y huevos a la lista de la compra', 'Añadido a la lista de la compra: leche y huevos.', 'Lista de la compra'],
+  ['Tengo examen de historia el viernes', 'Apuntado: examen de historia el viernes. Te avisaré antes para repasar. Si quieres, te hago un plan de estudio.', 'Examen · avisos los días antes'],
+  ['Haz el chequeo', 'He revisado internet, mi cerebro, Gemini, Telegram, WhatsApp y la voz. Todo funciona bien.', 'Revisión de Nuvia']
+];
+var escribiendo = 0;
+function paraTi(){
+  var caja = document.getElementById('frases'), barras = document.getElementById('barras');
+  for (var b = 0; b < 48; b++) barras.appendChild(document.createElement('i'));
+  FRASES.forEach(function(f, i){
+    var bt = document.createElement('button');
+    bt.className = 'frase'; bt.type = 'button'; bt.setAttribute('aria-pressed', 'false');
+    bt.innerHTML = '<span class="k">' + dos(i + 1) + '</span><span></span>';
+    bt.lastChild.textContent = '«' + f[0] + '»';
+    bt.addEventListener('click', function(){ decir(i); });
+    caja.appendChild(bt);
+  });
+  decir(0);
+}
+function decir(i){
+  var id = ++escribiendo, f = FRASES[i];
+  document.querySelectorAll('.frase').forEach(function(b, k){ b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+  var tu = document.getElementById('lineaTu'), nu = document.getElementById('lineaNuvia'), ac = document.getElementById('accion');
+  var barras = document.querySelectorAll('#barras i');
+  ac.classList.remove('ver'); nu.innerHTML = ''; tu.textContent = '';
+  teclear(tu, '«' + f[0] + '»', 18, id, function(){
+    var n = 0, iv = setInterval(function(){
+      if (id !== escribiendo) { clearInterval(iv); return; }
+      barras.forEach(function(b, k){ b.style.height = (4 + Math.abs(Math.sin(k * 0.5 + n * 0.7)) * Math.random() * 40) + 'px'; });
+      if (++n > (reduce ? 1 : 14)) {
+        clearInterval(iv);
+        barras.forEach(function(b){ b.style.height = '4px'; });
+        nu.innerHTML = '<span class="q">Nuvia</span><span></span>';
+        teclear(nu.lastChild, f[1], 14, id, function(){ ac.textContent = '→ ' + f[2]; ac.classList.add('ver'); });
+      }
+    }, 70);
+  });
+}
+function teclear(el, texto, vel, id, fin){
+  if (reduce) { el.textContent = texto; fin(); return; }
+  var i = 0, cursor = document.createElement('span'); cursor.className = 'cursor';
+  (function paso(){
+    if (id !== escribiendo) return;
+    el.textContent = texto.slice(0, i); el.appendChild(cursor);
+    if (i++ < texto.length) setTimeout(paso, vel); else { cursor.remove(); fin(); }
+  })();
+}
+
+/* =============== para ti: un día con Nuvia =============== */
+var DIA = [
+  [420, 'Todavía no', 'De noche no molesta. Los avisos esperan a la mañana.'],
+  [510, 'Resumen del día · 08:30', 'Buenos días. Hoy tienes apuntado sacar la basura. Para el examen de historia, hoy toca: repasar la Revolución francesa.'],
+  [600, 'Revisión diaria', 'Ha comprobado sola el micrófono, internet, Telegram y la voz. Todo va bien, así que no dice nada.'],
+  [750, 'Correo importante', 'Te ha llegado un correo importante de la universidad, con asunto «Notas del parcial».'],
+  [1000, 'Modo estudio', '¡Descanso! Has terminado el bloque 2 de 4. Tienes 5 minutos: levántate y bebe agua.'],
+  [1080, 'Aviso de la tarde', 'Recuerda que el viernes tienes el examen de historia. ¿Repasamos? Dime «pregúntame de historia».'],
+  [1150, 'Descanso', 'Llevas más de hora y media estudiando sin parar. Te vendría bien un descanso de diez minutos.'],
+  [1260, 'Recordatorio · 21:00', 'Te recuerdo: sacar la basura.'],
+  [1350, 'Antes de dormir', 'Mañana es el cumpleaños de tu madre, por si quieres preparar algo.']
+];
+function dia(){
+  var r = document.getElementById('horaDia'), pista = document.getElementById('pista');
+  DIA.forEach(function(d){
+    var m = document.createElement('i'); m.className = 'marca-h';
+    m.style.left = ((d[0] - 420) / 960 * 100) + '%'; m.dataset.min = d[0]; pista.appendChild(m);
+  });
+  var msg = document.getElementById('diaMsg');
+  msg.innerHTML = '<small></small><span></span>';
+  function poner(){
+    var v = +r.value, pc = (v - 420) / 960 * 100, hora = dos(Math.floor(v / 60)) + ':' + dos(v % 60);
+    document.getElementById('reloj').textContent = hora;
+    document.getElementById('lleno').style.width = pc + '%';
+    document.getElementById('tirador').style.left = pc + '%';
+    var actual = DIA[0];
+    DIA.forEach(function(d){ if (v >= d[0]) actual = d; });
+    msg.firstChild.textContent = actual[1];
+    msg.lastChild.textContent = (actual[0] === 420 || actual[0] === 600) ? actual[2] : '«' + actual[2] + '»';
+    pista.querySelectorAll('.marca-h').forEach(function(m){ m.classList.toggle('on', +m.dataset.min <= v); });
+    r.setAttribute('aria-valuetext', hora + '. ' + actual[1]);
+  }
+  r.addEventListener('input', poner); poner();
+}
+
+/* =============== negocios: sectores con conversación =============== */
+var SECTORES = {
+  peluqueria: {nombre: 'Peluquería', negocio: 'Salón Marta', conv: [
+    ['c', 'Hola, ¿cuánto cuesta corte y tinte? ¿Abrís el sábado?'],
+    ['n', 'Hola, soy Nuvia, la asistente del Salón Marta. Corte y tinte son 55 €. El sábado abrimos de 9:00 a 14:00. ¿Quieres que te reserve?'],
+    ['c', 'Sí, a las 11 si puede ser. Soy Laura.'],
+    ['n', 'Hecho, Laura: sábado a las 11:00, corte y tinte. Te escribo el viernes para recordártelo.']],
+    log: [['Ficha nueva', 'Laura · corte y tinte'], ['Cita creada', 'sábado 11:00 · 90 min'], ['Recordatorio', 'el viernes, a la clienta']]},
+  clinica: {nombre: 'Clínica dental', negocio: 'Clínica Sonríe', conv: [
+    ['c', 'Me duele mucho una muela desde ayer, ¿qué me tomo?'],
+    ['n', 'Siento que estés así. No puedo darte consejo médico, pero sí buscarte cita lo antes posible. Hoy hay hueco de urgencias a las 18:30.'],
+    ['c', 'Vale, esa.'],
+    ['n', 'Reservado hoy a las 18:30. He avisado a la clínica de que es una urgencia por si pueden verte antes.']],
+    log: [['Urgencia', 'pasada a una persona'], ['Cita creada', 'hoy 18:30 · urgencias'], ['Aviso al móvil', 'a recepción, al momento']]},
+  restaurante: {nombre: 'Restaurante', negocio: 'Casa Lola', conv: [
+    ['c', '¿Tenéis mesa para 4 el viernes a las 21:30? Uno es celíaco.'],
+    ['n', 'Sí, hay mesa para 4 el viernes a las 21:30. Tenemos carta sin gluten y lo apunto para cocina. ¿A qué nombre?'],
+    ['c', 'A nombre de Javier.'],
+    ['n', 'Reservado, Javier: viernes 21:30, 4 personas, una sin gluten. Si cambia algo, escríbeme por aquí.']],
+    log: [['Reserva', 'viernes 21:30 · 4 personas'], ['Nota para cocina', '1 comensal celíaco'], ['Ficha', 'Javier']]},
+  inmobiliaria: {nombre: 'Inmobiliaria', negocio: 'Pisos Centro', conv: [
+    ['c', 'Me interesa el piso de la calle Mayor, ¿sigue disponible?'],
+    ['n', 'Sí, sigue disponible. Es un tercero de 85 m² con 3 habitaciones. ¿Quieres verlo? Hay visitas el martes y el jueves por la tarde.'],
+    ['c', 'El jueves. ¿Se puede negociar el precio?'],
+    ['n', 'Eso lo habla contigo el agente en la visita. Te he apuntado el jueves a las 18:00 y le he pasado tu pregunta.']],
+    log: [['Cliente captado', 'interesado en calle Mayor'], ['Visita', 'jueves 18:00'], ['Para el agente', 'pregunta por el precio']]},
+  academia: {nombre: 'Academia', negocio: 'Academia Norte', conv: [
+    ['c', '¿Tenéis inglés B2 por las tardes?'],
+    ['n', 'Sí: lunes y miércoles de 18:00 a 19:30. Antes de empezar hacemos una prueba de nivel gratis de 20 minutos. ¿Te la reservo?'],
+    ['c', 'Sí, para mi hija Carla, de 16 años.'],
+    ['n', 'Apuntada Carla para la prueba de nivel el lunes a las 17:30. Os mando por aquí lo que tiene que traer.']],
+    log: [['Alumna nueva', 'Carla · inglés B2'], ['Prueba de nivel', 'lunes 17:30'], ['Seguimiento', 'enviar información']]},
+  taller: {nombre: 'Taller', negocio: 'Taller Ruiz', conv: [
+    ['c', '¿Cuánto me cobráis por cambiar las pastillas de freno?'],
+    ['n', 'Depende del modelo del coche, así que el precio te lo confirma el taller. Si me dices el coche, te dan presupuesto hoy.'],
+    ['c', 'Un Seat Ibiza de 2017.'],
+    ['n', 'Apuntado. Te llamarán hoy con el presupuesto y, si te encaja, te doy cita para esta semana.']],
+    log: [['Precio sin confirmar', 'lo pasa al taller'], ['Presupuesto pedido', 'Seat Ibiza 2017 · frenos'], ['Aviso al móvil', 'al dueño del taller']]}
+};
+var sectorPedido = null, sectorActual = 'peluqueria', convId = 0;
+function negocios(){
+  var tabs = document.getElementById('sectores'), k = 0;
+  Object.keys(SECTORES).forEach(function(clave){
+    var s = SECTORES[clave], b = document.createElement('button');
+    b.className = 'sector'; b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'tab-' + clave;
+    b.setAttribute('aria-controls', 'chat');
+    b.innerHTML = '<span class="mono">' + dos(++k) + '</span><span></span>';
+    b.lastChild.textContent = s.nombre;
+    b.addEventListener('click', function(){ elegir(clave); });
+    tabs.appendChild(b);
+  });
+  tabs.addEventListener('keydown', function(e){
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    var claves = Object.keys(SECTORES), i = claves.indexOf(sectorActual);
+    i = (i + (e.key === 'ArrowRight' ? 1 : claves.length - 1)) % claves.length;
+    elegir(claves[i]); document.getElementById('tab-' + claves[i]).focus();
+  });
+  document.getElementById('repetir').addEventListener('click', function(){ elegir(sectorActual); });
+  ['consultas', 'minutos', 'resuelve'].forEach(function(id){ document.getElementById(id).addEventListener('input', calcular); });
+  calcular();
+}
+function elegir(clave){
+  sectorActual = clave;
+  var s = SECTORES[clave], id = ++convId;
+  document.querySelectorAll('.sector').forEach(function(b){
+    var on = b.id === 'tab-' + clave; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+  });
+  var chat = document.getElementById('chat'), reg = document.getElementById('registro');
+  chat.setAttribute('aria-labelledby', 'tab-' + clave);
+  chat.innerHTML = '<div class="chat-top"><b></b><span class="mono" style="color:var(--gris)">Chat de la web · ejemplo</span></div>';
+  chat.querySelector('b').textContent = s.negocio;
+  reg.innerHTML = '';
+  var paso = 0, hora = 10 * 60 + 12;
+  function burbuja(m){
+    var b = document.createElement('div'); b.className = 'burbuja ' + (m[0] === 'c' ? 'cli' : 'nuv');
+    b.innerHTML = '<small>' + (m[0] === 'c' ? 'Cliente' : 'Nuvia') + '</small><span></span>';
+    b.lastChild.textContent = m[1]; chat.appendChild(b);
+  }
+  function apuntar(l, min){
+    var li = document.createElement('li');
+    li.innerHTML = '<time></time><span><b style="font-weight:500"></b> · <span></span></span>';
+    li.querySelector('time').textContent = dos(Math.floor(min / 60)) + ':' + dos(min % 60);
+    li.querySelector('b').textContent = l[0]; li.querySelector('span span').textContent = l[1];
+    reg.appendChild(li);
+  }
+  function siguiente(){
+    if (id !== convId) return;
+    if (paso >= s.conv.length) {
+      s.log.forEach(function(l, i){ setTimeout(function(){ if (id === convId) apuntar(l, hora + i); }, reduce ? 0 : i * 450); });
+      return;
+    }
+    var m = s.conv[paso++];
+    if (m[0] === 'n' && !reduce) {
+      var e = document.createElement('div'); e.className = 'escribiendo'; e.innerHTML = '<i></i><i></i><i></i>'; chat.appendChild(e);
+      setTimeout(function(){ if (id !== convId) return; e.remove(); burbuja(m); setTimeout(siguiente, 900); }, 1100);
+    } else { burbuja(m); setTimeout(siguiente, reduce ? 0 : 900); }
+  }
+  siguiente();
+}
+function calcular(){
+  var c = +document.getElementById('consultas').value, m = +document.getElementById('minutos').value, r = +document.getElementById('resuelve').value;
+  document.getElementById('oConsultas').textContent = c;
+  document.getElementById('oMinutos').textContent = m;
+  document.getElementById('oResuelve').textContent = r + ' %';
+  document.getElementById('horas').textContent = Math.round(c * m * (r / 100) * 26 / 60);
+}
+
+/* =============== planes: filtro =============== */
+function planes(){
+  document.querySelectorAll('.conmutador button').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('.conmutador button').forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var f = b.dataset.filtro;
+      document.querySelectorAll('.plan').forEach(function(p){ p.classList.toggle('apagado', f !== 'todos' && p.dataset.para !== f); });
+    });
+  });
+}
+
+/* =============== contacto =============== */
+function copiar(texto, ok, elegirNodo){
+  function planB(){
+    if (elegirNodo) {
+      if (elegirNodo.select) elegirNodo.select();
+      else { var s = window.getSelection(), r = document.createRange(); r.selectNodeContents(elegirNodo); s.removeAllRanges(); s.addRange(r); }
+    }
+    ok(false);
+  }
+  try { navigator.clipboard.writeText(texto).then(function(){ ok(true); }, planB); } catch (e) { planB(); }
+}
+function contacto(){
+  var correo = document.getElementById('correo');
+  document.getElementById('copiarCorreo').addEventListener('click', function(){
+    var b = this;
+    copiar(correo.textContent, function(bien){
+      b.textContent = bien ? 'Copiado' : 'Seleccionado: cópialo con Ctrl+C';
+      setTimeout(function(){ b.textContent = 'Copiar el correo'; }, 2400);
+    }, correo);
+  });
+  document.getElementById('form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var n = document.getElementById('fNombre').value.trim(), t = document.getElementById('fTipo').value, m = document.getElementById('fMensaje').value.trim();
+    var aviso = document.getElementById('avisoForm');
+    if (!m) { aviso.style.color = 'var(--farola)'; aviso.textContent = 'Escribe qué te gustaría que hiciera Nuvia.'; document.getElementById('fMensaje').focus(); return; }
+    var texto = 'Hola, soy ' + (n || '(tu nombre)') + '. Me interesa Nuvia: ' + t.toLowerCase() + '.\n\n' + m;
+    copiar(texto, function(bien){
+      aviso.style.color = 'var(--verde)';
+      aviso.textContent = bien ? 'Mensaje copiado. Pégalo en un correo a ' + correo.textContent + '.' : 'No he podido copiarlo: he seleccionado tu texto para que lo copies con Ctrl+C.';
+    }, document.getElementById('fMensaje'));
+  });
+}
+
+/* =============== prueba gratis =============== */
+/* GitHub: pon aquí 'tu-usuario/nuvia' (el repositorio donde subes «Instalar Nuvia.exe» en Releases) y el botón de
+   prueba gratis descargará siempre la última versión. Vacío = el botón lleva al formulario de contacto. */
+var GITHUB = 'aabby837-star/Nuvia';
+var DESCARGA_GRATIS = GITHUB ? 'https://github.com/' + GITHUB + '/releases/latest' : '';
+/* Enlaces de pago de Lemon Squeezy (Productos > Compartir). Si están puestos, los botones de compra van directos ahí;
+   si no, llevan al formulario de contacto. */
+var COMPRA = {'Nuvia Personal': '', 'Nuvia Negocio para mi negocio': ''};
+document.querySelectorAll('[data-plan]').forEach(function(a){
+  var url = COMPRA[a.dataset.plan];
+  if (url) { a.href = url; a.target = '_blank'; a.rel = 'noopener'; }
+});
+var pedirGratis = false, planPedido = null;
+document.querySelectorAll('[data-plan]').forEach(function(a){ a.addEventListener('click', function(){ planPedido = a.dataset.plan; }); });
+function gratis(){
+  var b = document.getElementById('btnGratis');
+  if (DESCARGA_GRATIS) {
+    b.href = DESCARGA_GRATIS; b.target = '_blank'; b.rel = 'noopener';
+    b.firstChild.textContent = 'Descargar Nuvia Gratis ';
+    document.querySelector('#v-gratis .pasos li:first-child h3').textContent = 'Descárgala';
+    document.querySelector('#v-gratis .pasos li:first-child p').textContent = 'Un archivo pequeño: lo grande se descarga al instalar.';
+  } else {
+    b.addEventListener('click', function(){ pedirGratis = true; });
+  }
+}
+
+var ARRANQUE = {inicio: function(){ escena(); tarjetas(); onda(); }, 'para-ti': function(){ paraTi(); dia(); }, negocios: negocios, planes: planes, gratis: gratis, contacto: contacto};
+var AL_ENTRAR = {negocios: function(){ var s = sectorPedido || sectorActual; sectorPedido = null; elegir(s); },
+  contacto: function(){
+    if (planPedido) { document.getElementById('fTipo').value = planPedido; planPedido = null; }
+    if (!pedirGratis) return;
+    pedirGratis = false;
+    document.getElementById('fTipo').value = 'Prueba gratis de Nuvia';
+    var m = document.getElementById('fMensaje');
+    if (!m.value) m.value = 'Quiero probar Nuvia Gratis en mi ordenador. ¿Me mandáis el enlace de descarga?';
+  }};
+var nav = document.querySelector('.nav');
+window.addEventListener('scroll', function(){ nav.classList.toggle('solida', window.scrollY > 40); }, {passive: true});
+window.addEventListener('hashchange', mostrar);
+mostrar();
+})();
+</script>
